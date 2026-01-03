@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>PPL-3 Admin Panel</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+<style>
+body{font-family:Arial;background:#f4f6f8}
+.card{background:#fff;padding:20px;margin:20px auto;max-width:1000px;border-radius:8px}
+input,select,button{padding:8px;width:100%;margin-top:6px}
+button{background:#27ae60;color:#fff;border:none;border-radius:5px;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{border:1px solid #ccc;padding:8px;text-align:center}
+.action-btn{padding:5px 10px;margin:2px;font-size:12px}
+.edit{background:#2980b9}
+.delete{background:#c0392b}
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="card" id="loginCard">
+<h2>Admin Login</h2>
+<input id="adminUser" placeholder="Username">
+<input id="adminPass" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<p id="loginMsg" style="color:red"></p>
+</div>
+
+<!-- MAIN PANEL -->
+<div id="mainPanel" class="hidden">
+
+<div class="card">
+<h2>PPL-3 Player Registration</h2>
+
+<form id="form">
+<input type="file" id="image">
+
+<input id="name" placeholder="Player Name" required>
+
+<select id="role">
+<option>Batsman</option>
+<option>Bowler</option>
+<option>All-rounder</option>
+<option>Wicket-keeper</option>
+</select>
+
+<select id="style">
+<option>LHB</option>
+<option>RHB</option>
+</select>
+
+<select id="jersey">
+<option>S</option><option>M</option><option>L</option>
+<option>XL</option><option>XXL</option><option>XXXL</option>
+</select>
+
+<input id="village" placeholder="Village" required>
+<input id="mobile" placeholder="Mobile" maxlength="10" required>
+
+<button type="submit">Save Player</button>
+</form>
+</div>
+
+<div class="card">
+<h2>Dashboard</h2>
+<button onclick="downloadExcel()">⬇ Excel</button>
+<button onclick="downloadImages()">⬇ Images ZIP</button>
+
+<table>
+<thead>
+<tr>
+<th>Name</th><th>Role</th><th>Style</th><th>Jersey</th>
+<th>Village</th><th>Mobile</th><th>Image</th><th>Action</th>
+</tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+</div>
+
+</div>
+
+<script>
+/* LOGIN */
+function login(){
+if(adminUser.value==="admin" && adminPass.value==="ppl3@123"){
+loginCard.classList.add("hidden");
+mainPanel.classList.remove("hidden");
+}else{
+loginMsg.innerText="Invalid login";
+}
+}
+
+let excelData=[], images=[], editIndex=null;
+
+form.addEventListener("submit", e=>{
+e.preventDefault();
+
+let imgFile=image.files[0];
+let imgName = imgFile ? name.value.replace(/\s+/g,'_')+"_"+mobile.value+".jpg" : "";
+
+let data={
+name:name.value, role:role.value, style:style.value,
+jersey:jersey.value, village:village.value,
+mobile:mobile.value, image:imgName
+};
+
+if(editIndex!==null){
+excelData[editIndex]=data;
+}else{
+excelData.push(data);
+if(imgFile) images.push({name:imgName,file:imgFile});
+}
+
+render();
+sendWhatsApp(data);
+form.reset();
+editIndex=null;
+});
+
+function render(){
+table.innerHTML="";
+excelData.forEach((d,i)=>{
+table.innerHTML+=`
+<tr>
+<td>${d.name}</td><td>${d.role}</td><td>${d.style}</td>
+<td>${d.jersey}</td><td>${d.village}</td><td>${d.mobile}</td>
+<td>${d.image}</td>
+<td>
+<button class="action-btn edit" onclick="editPlayer(${i})">Edit</button>
+<button class="action-btn delete" onclick="deletePlayer(${i})">Delete</button>
+</td>
+</tr>`;
+});
+}
+
+function editPlayer(i){
+let d=excelData[i];
+name.value=d.name; role.value=d.role; style.value=d.style;
+jersey.value=d.jersey; village.value=d.village; mobile.value=d.mobile;
+editIndex=i;
+}
+
+function deletePlayer(i){
+if(confirm("Delete this player?")){
+excelData.splice(i,1);
+render();
+}
+}
+
+function sendWhatsApp(d){
+let msg=`🏏 PPL-3 Registration Confirmed ✅
+Name: ${d.name}
+Role: ${d.role}
+Style: ${d.style}
+Jersey: ${d.jersey}`;
+window.open(`https://wa.me/91${d.mobile}?text=${encodeURIComponent(msg)}`);
+}
+
+function downloadExcel(){
+let wb=XLSX.utils.book_new();
+let ws=XLSX.utils.json_to_sheet(excelData);
+XLSX.utils.book_append_sheet(wb,ws,"Players");
+XLSX.writeFile(wb,"PPL3_Players.xlsx");
+}
+
+function downloadImages(){
+let zip=new JSZip();
+images.forEach(i=>zip.file(i.name,i.file));
+zip.generateAsync({type:"blob"}).then(c=>saveAs(c,"PPL3_Images.zip"));
+}
+</script>
+
+</body>
+</html>
